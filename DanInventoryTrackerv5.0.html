@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Inventory Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f12;
+      --surface: #161a1f;
+      --surface2: #1e2329;
+      --border: #2a3040;
+      --accent: #00e5a0;
+      --accent-dim: rgba(0,229,160,0.12);
+      --accent-glow: rgba(0,229,160,0.25);
+      --user-bg: #1a3d2e;
+      --user-border: #00e5a0;
+      --text: #e8edf3;
+      --muted: #6b7a8d;
+      --error: #ff5f6d;
+    }
+
+    body {
+      font-family: 'DM Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      overflow: hidden;
+    }
+
+    /* Subtle grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+
+    /* ── Header ── */
+    .header {
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .logo span {
+      color: var(--accent);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 8px var(--accent-glow); }
+      50% { opacity: 0.5; box-shadow: 0 0 16px var(--accent-glow); }
+    }
+
+    .tagline {
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* ── Chat area ── */
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    #chat::-webkit-scrollbar { width: 4px; }
+    #chat::-webkit-scrollbar-track { background: transparent; }
+    #chat::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── Messages ── */
+    .msg-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      animation: slideIn 0.2s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-wrap.user { align-items: flex-end; }
+    .msg-wrap.bot  { align-items: flex-start; }
+
+    .msg-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    .msg {
+      padding: 10px 14px;
+      border-radius: 12px;
+      max-width: 88%;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      letter-spacing: 0.01em;
+    }
+
+    .msg.user {
+      background: var(--user-bg);
+      border: 1px solid var(--user-border);
+      color: var(--accent);
+      border-bottom-right-radius: 3px;
+    }
+
+    .msg.bot {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-bottom-left-radius: 3px;
+    }
+
+    .msg.bot.success {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .msg.bot.error {
+      border-color: var(--error);
+      background: rgba(255,95,109,0.08);
+      color: var(--error);
+    }
+
+    /* Typing indicator */
+    .typing {
+      display: flex;
+      gap: 5px;
+      padding: 14px 16px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      border-bottom-left-radius: 3px;
+      width: fit-content;
+    }
+
+    .typing span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+      animation: bounce 1.2s infinite;
+    }
+
+    .typing span:nth-child(2) { animation-delay: 0.2s; }
+    .typing span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); background: var(--accent); }
+    }
+
+    /* ── Input area ── */
+    .input-area {
+      padding: 14px 16px;
+      padding-bottom: max(14px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+
+    .input-hint {
+      font-size: 0.6rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      padding: 0 2px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #userInput {
+      flex: 1;
+      padding: 12px 16px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.82rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      letter-spacing: 0.01em;
+    }
+
+    #userInput::placeholder { color: var(--muted); }
+
+    #userInput:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+
+    #sendBtn {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--accent);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    #sendBtn:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    #sendBtn:active { transform: scale(0.95); }
+    #sendBtn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    #sendBtn svg { width: 18px; height: 18px; fill: #0d0f12; }
+
+    /* ── Examples chips ── */
+    .examples {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .chip {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.62rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div class="header-top">
+      <div class="logo">Inv<span>.</span>Track</div>
+      <div class="status-dot"></div>
+    </div>
+    <div class="tagline">Real-time inventory · Google Sheets sync</div>
+  </div>
+
+  <div id="chat">
+    <div class="msg-wrap bot">
+      <div class="msg-label">System</div>
+      <div class="msg bot">Ready. Tell me what you bought or sold — I'll update your sheet instantly.</div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-hint">Try saying...</div>
+    <div class="input-row">
+      <input type="text" id="userInput" placeholder="Bought 10 Boxes for $50..." autocomplete="off" autocorrect="off" spellcheck="false">
+      <button id="sendBtn" onclick="send()">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+        </svg>
+      </button>
+    </div>
+    <div class="examples">
+      <button class="chip" onclick="fillExample('Bought 20 Boxes for $5')">+ Bought 20 Boxes $5</button>
+      <button class="chip" onclick="fillExample('Sold 5 Boxes at $12')">− Sold 5 Boxes $12</button>
+      <button class="chip" onclick="fillExample('Bought 50 Pens for $2')">+ Bought 50 Pens $2</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwtFwV7vuEG_Ja21DqQzMh0HfE6xmlnPUEKImycMtxr-zURxxLteJI1PjpuooUMbg/exec";
+
+  function fillExample(text) {
+    document.getElementById('userInput').value = text;
+    document.getElementById('userInput').focus();
+  }
+
+  async function send() {
+    const input = document.getElementById('userInput');
+    const btn   = document.getElementById('sendBtn');
+    const raw   = input.value.trim();
+    // Normalize: add space between letters+digits e.g. "sold1" → "sold 1"
+    const text  = raw.replace(/([a-zA-Z])(\d)/g, '$1 $2').replace(/(\d)([a-zA-Z])/g, '$1 $2');
+    if (!text) return;
+
+    addMsg(raw, 'user');
+    input.value = "";
+    btn.disabled = true;
+
+    // Parse intent
+    const isSell  = /\b(sold|sell|out|remove|minus)\b/i.test(text);
+    const pMatch  = text.match(/(?:at|for|\$)\s*(\d+(\.\d+)?)/i);
+    const price   = pMatch ? parseFloat(pMatch[1]) : 0;
+    const qMatch  = text.match(/(\d+)/);
+    const qty     = qMatch ? parseFloat(qMatch[0]) : 0;
+    let name = text
+      .replace(/\b(bought|sold|sell|at|for|i|a|\$|the|each|out|remove|minus|buy)\b/gi, '')
+      .replace(/(\d+(\.\d+)?)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    // Show typing
+    const typingId = addTyping();
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        body: JSON.stringify({ item: name, quantity: qty, price: price, action: isSell ? 'sell' : 'buy' })
+      });
+      removeTyping(typingId);
+      addMsg(`✓ ${isSell ? 'Sold' : 'Bought'} ${qty}× ${name} @ $${price.toFixed(2)} — sheet updated.`, 'bot success');
+    } catch (err) {
+      removeTyping(typingId);
+      addMsg(`✗ Network error. Check your connection.`, 'bot error');
+    }
+
+    btn.disabled = false;
+    input.focus();
+  }
+
+  function addMsg(text, classes) {
+    const chat  = document.getElementById('chat');
+    const isUser = classes.includes('user');
+
+    const wrap = document.createElement('div');
+    wrap.className = `msg-wrap ${isUser ? 'user' : 'bot'}`;
+
+    const label = document.createElement('div');
+    label.className = 'msg-label';
+    label.textContent = isUser ? 'You' : 'System';
+
+    const bubble = document.createElement('div');
+    bubble.className = `msg ${classes}`;
+    bubble.textContent = text;
+
+    wrap.appendChild(label);
+    wrap.appendChild(bubble);
+    chat.appendChild(wrap);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  let typingCounter = 0;
+  function addTyping() {
+    const chat = document.getElementById('chat');
+    const id = 'typing-' + (++typingCounter);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-wrap bot';
+    wrap.id = id;
+
+    const label = document.createElement('div');
+    label.className = 'msg-label';
+    label.textContent = 'System';
+
+    const indicator = document.createElement('div');
+    indicator.className = 'typing';
+    indicator.innerHTML = '<span></span><span></span><span></span>';
+
+    wrap.appendChild(label);
+    wrap.appendChild(indicator);
+    chat.appendChild(wrap);
+    chat.scrollTop = chat.scrollHeight;
+    return id;
+  }
+
+  function removeTyping(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  }
+
+  document.getElementById('userInput').addEventListener('keypress', e => {
+    if (e.key === 'Enter') send();
+  });
+</script>
+</body>
+</html>
